@@ -413,32 +413,30 @@ public class IntegratedCircuitScreen extends Screen {
             }
         }
 
-        if(key.getType() == InputConstants.Type.KEYBOARD && this.customNameTextField.capturesInput()) return false;
+        if (key.getType() != InputConstants.Type.KEYBOARD || !this.customNameTextField.capturesInput()) {
+            if (key.equals(DefaultConfig.getConfig().getRotateKeybind())) {
+                rotateComponent(1);
+                return true;
+            }
 
-        if (key.equals(DefaultConfig.getConfig().getRotateKeybind())) {
-            rotateComponent(1);
-            return true;
+            if (key.equals(PALETTE_DESELECT_KEY)) {
+                deselectPalette();
+                return true;
+            }
+
+            var paletteIndex = PALETTE_SHORTCUT_KEYS.indexOf(key);
+            if (paletteIndex >= 0) {
+                selectPalette(paletteIndex);
+                return true;
+            }
+
+            if (this.minecraft.options.keyInventory.matches(input)) {
+                this.onClose();
+                return true;
+            }
         }
 
-        if(key.equals(PALETTE_DESELECT_KEY)) {
-            deselectPalette();
-            return true;
-        }
-
-        var paletteIndex = PALETTE_SHORTCUT_KEYS.indexOf(key);
-        if(paletteIndex >= 0) {
-            selectPalette(paletteIndex);
-            return true;
-        }
-
-        if(super.keyPressed(input)) return true;
-
-        if (this.minecraft.options.keyInventory.matches(input)) {
-            this.onClose();
-            return true;
-        }
-
-        return false;
+        return super.keyPressed(input);
     }
 
     public int getX() {
