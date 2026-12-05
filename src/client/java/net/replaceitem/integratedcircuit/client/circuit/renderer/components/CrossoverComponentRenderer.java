@@ -7,7 +7,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.world.level.block.RedstoneWireBlock;
 import net.replaceitem.integratedcircuit.IntegratedCircuit;
 import net.replaceitem.integratedcircuit.circuit.ComponentState;
-import net.replaceitem.integratedcircuit.client.circuit.renderer.CircuitRenderer;
+import net.replaceitem.integratedcircuit.client.circuit.renderer.CircuitWidget;
 import net.replaceitem.integratedcircuit.client.circuit.renderer.ComponentRenderer;
 import org.jspecify.annotations.Nullable;
 
@@ -33,8 +33,8 @@ public class CrossoverComponentRenderer extends ComponentRenderer {
     @Override
     public @Nullable Component getHoverInfoText(ComponentState state) {
         return Component.literal("─ ")
-                .append(CircuitRenderer.getSignalStrengthText(state.getValue(POWER_X)))
+                .append(CircuitWidget.getSignalStrengthText(state.getValue(POWER_X)))
                 .append(" │ ")
-                .append(CircuitRenderer.getSignalStrengthText(state.getValue(POWER_Y)));
+                .append(CircuitWidget.getSignalStrengthText(state.getValue(POWER_Y)));
     }
 }

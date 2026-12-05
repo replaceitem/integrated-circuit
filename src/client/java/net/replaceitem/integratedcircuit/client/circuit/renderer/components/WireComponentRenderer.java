@@ -7,7 +7,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.world.level.block.RedstoneWireBlock;
 import net.replaceitem.integratedcircuit.IntegratedCircuit;
 import net.replaceitem.integratedcircuit.circuit.ComponentState;
-import net.replaceitem.integratedcircuit.client.circuit.renderer.CircuitRenderer;
+import net.replaceitem.integratedcircuit.client.circuit.renderer.CircuitWidget;
 import net.replaceitem.integratedcircuit.client.circuit.renderer.ComponentRenderer;
 import net.replaceitem.integratedcircuit.util.FlatDirection;
 import org.jspecify.annotations.Nullable;
@@ -22,7 +22,7 @@ public class WireComponentRenderer extends ComponentRenderer {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float a, ComponentState state) {
-        final int size = CircuitRenderer.COMPONENT_SIZE;
+        final int size = CircuitWidget.COMPONENT_SIZE;
         final int halfSize = size / 2;
 
         int color = ARGB.color(ARGB.as8BitChannel(a), RedstoneWireBlock.getColorForPower(state.getValue(POWER)));
@@ -44,6 +44,6 @@ public class WireComponentRenderer extends ComponentRenderer {
     @Override
     public @Nullable Component getHoverInfoText(ComponentState state) {
         int signalStrength = state.getValue(POWER);
-        return CircuitRenderer.getSignalStrengthText(signalStrength);
+        return CircuitWidget.getSignalStrengthText(signalStrength);
     }
 }

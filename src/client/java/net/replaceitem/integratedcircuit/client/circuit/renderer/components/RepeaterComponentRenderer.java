@@ -5,7 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.replaceitem.integratedcircuit.IntegratedCircuit;
 import net.replaceitem.integratedcircuit.circuit.ComponentState;
-import net.replaceitem.integratedcircuit.client.circuit.renderer.CircuitRenderer;
+import net.replaceitem.integratedcircuit.client.circuit.renderer.CircuitWidget;
 import net.replaceitem.integratedcircuit.client.circuit.renderer.ComponentRenderer;
 import net.replaceitem.integratedcircuit.util.FlatDirection;
 import org.jspecify.annotations.Nullable;
@@ -46,6 +46,6 @@ public class RepeaterComponentRenderer extends ComponentRenderer {
 
     @Override
     public @Nullable Component getHoverInfoText(ComponentState state) {
-        return CircuitRenderer.getSignalStrengthText(state.getValue(POWERED) ? 15 : 0);
+        return CircuitWidget.getSignalStrengthText(state.getValue(POWERED) ? 15 : 0);
     }
 }

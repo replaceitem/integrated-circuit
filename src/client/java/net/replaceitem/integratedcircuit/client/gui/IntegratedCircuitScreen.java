@@ -15,20 +15,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.CommonColors;
 import net.replaceitem.integratedcircuit.IntegratedCircuit;
-import net.replaceitem.integratedcircuit.circuit.Circuit;
-import net.replaceitem.integratedcircuit.circuit.ComponentState;
-import net.replaceitem.integratedcircuit.circuit.components.FacingComponent;
 import net.replaceitem.integratedcircuit.client.circuit.ClientCircuit;
-import net.replaceitem.integratedcircuit.client.circuit.renderer.CircuitRenderer;
+import net.replaceitem.integratedcircuit.client.circuit.renderer.CircuitWidget;
 import net.replaceitem.integratedcircuit.client.config.DefaultConfig;
 import net.replaceitem.integratedcircuit.client.gui.widget.ToolSelectionInfo;
 import net.replaceitem.integratedcircuit.client.gui.widget.Toolbox;
 import net.replaceitem.integratedcircuit.network.packet.FinishEditingC2SPacket;
 import net.replaceitem.integratedcircuit.util.ComponentPos;
-import net.replaceitem.integratedcircuit.util.FlatDirection;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 public class IntegratedCircuitScreen extends Screen {
@@ -45,8 +42,8 @@ public class IntegratedCircuitScreen extends Screen {
     private static final int TITLE_X = 8;
     private static final int TITLE_Y = 9;
 
-    private static final int CIRCUIT_X = 101;
-    private static final int CIRCUIT_Y = 36;
+    private static final int CIRCUIT_X = 89;
+    private static final int CIRCUIT_Y = 24;
 
     private static final int CIRCUIT_NAME_TEXTBOX_X = 153;
     private static final int CIRCUIT_NAME_TEXTBOX_Y = 9;
@@ -73,7 +70,6 @@ public class IntegratedCircuitScreen extends Screen {
             InputConstants.KEY_9
     ).map(InputConstants.Type.KEYBOARD::getOrCreate).toList();
 
-    private boolean startedDraggingInside = false;
 
     protected int x, y;
     protected int titleX, titleY;
@@ -87,10 +83,8 @@ public class IntegratedCircuitScreen extends Screen {
     protected final ClientCircuit circuit;
 
     @Nullable
-    private CircuitRenderer circuitRenderer;
-
-    private FlatDirection cursorRotation = FlatDirection.NORTH;
-    private @Nullable ComponentState cursorState = null;
+    private CircuitWidget circuitWidget;
+    private final CircuitPlacer placer = new CircuitPlacer();
 
     public IntegratedCircuitScreen(ClientCircuit circuit, Component customName) {
         super(Component.translatable("integrated_circuit.gui.screen_title"));
@@ -110,7 +104,8 @@ public class IntegratedCircuitScreen extends Screen {
         this.toolbox.init();
         this.toolbox.registerToolSelectionSubscriber(this::updateToolSelection);
 
-        this.circuitRenderer = new CircuitRenderer(this.circuit, this.x + CIRCUIT_X, this.y + CIRCUIT_Y, RENDER_COMPONENT_SIZE);
+        this.circuitWidget = new CircuitWidget(this.circuit, this.placer, this.x + CIRCUIT_X, this.y + CIRCUIT_Y, RENDER_COMPONENT_SIZE);
+        this.addRenderableWidget(circuitWidget);
 
         this.customNameTextField = new EditBox(
             this.font,
@@ -146,12 +141,11 @@ public class IntegratedCircuitScreen extends Screen {
             name -> this.customName = Component.literal(name)
         );
 
-        this.addWidget(this.customNameTextField);
         this.addRenderableWidget(this.customNameTextField);
     }
 
     public void updateToolSelection(ToolSelectionInfo selectionInfo) {
-        updateCursorState(selectionInfo.component());
+        placer.updateCursorState(selectionInfo.component());
     }
 
     @Override
@@ -174,8 +168,8 @@ public class IntegratedCircuitScreen extends Screen {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         graphics.text(this.font, this.title, this.titleX, this.titleY, CommonColors.DARK_GRAY, false);
         this.renderStatusBar(graphics, mouseX, mouseY);
-        if(this.circuitRenderer != null) {
-            this.circuitRenderer.extractRenderState(graphics, mouseX, mouseY, a);
+        if(this.circuitWidget != null) {
+            this.circuitWidget.extractRenderState(graphics, mouseX, mouseY, a);
         }
         this.renderCursorState(graphics, mouseX, mouseY);
     }
@@ -199,9 +193,9 @@ public class IntegratedCircuitScreen extends Screen {
 
 
     private void renderStatusBar(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if(this.circuitRenderer == null) return;
+        if(this.circuitWidget == null) return;
 
-        var texts = this.circuitRenderer.getStatusText(mouseX, mouseY);
+        var texts = this.circuitWidget.getStatusText(mouseX, mouseY);
 
         if (texts.left() != null) {
             graphics.text(
@@ -229,12 +223,13 @@ public class IntegratedCircuitScreen extends Screen {
     }
 
     private void renderCursorState(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if(this.circuitRenderer == null) return;
-        ComponentPos pos = this.circuitRenderer.getComponentPosAt(mouseX, mouseY);
+        if(this.circuitWidget == null) return;
+        ComponentPos pos = this.circuitWidget.getComponentPosAt(mouseX, mouseY);
         boolean validSpot = circuit.getComponentState(pos).isAir();
         float a = validSpot ? 0.5f : 0.2f;
-        if (this.cursorState != null && circuit.isInside(pos)) {
-            this.circuitRenderer.renderStateAtComponentPos(graphics, this.cursorState, pos.getX(), pos.getY(), a);
+        var cusorState = this.placer.getCursorState();
+        if (cusorState != null && circuit.isInside(pos)) {
+            this.circuitWidget.renderStateAtComponentPos(graphics, cusorState, pos.getX(), pos.getY(), a);
         }
     }
 
@@ -244,78 +239,44 @@ public class IntegratedCircuitScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
         if(this.minecraft.player == null) return true;
-        if(this.circuitRenderer == null) return true;
+        if(this.circuitWidget == null) return true;
 
-        ComponentPos clickedPos = this.circuitRenderer.getComponentPosAt((int) click.x(), (int) click.y());
-
-        if (customNameTextField != null && customNameTextField.isFocused() && !customNameTextField.isMouseOver(click.x(), click.y())) {
-            customNameTextField.setFocused(false);
-        }
-
-        if (matchesMouse(DefaultConfig.getConfig().getRotateKeybind(), click.button())) {
-            rotateComponent(1);
+        if (matchesMouse(DefaultConfig.getConfig().getRotateKeybind(), event.button())) {
+            placer.rotateComponent(1);
             return true;
         }
 
-        boolean isInCircuit = circuit.isInside(clickedPos);
-        boolean isPlace = matchesMouse(DefaultConfig.getConfig().getPlaceKeybind(), click.button());
 
-        startedDraggingInside = false;
+        // from here on almost the same as super.mouseClicked, but allows RMB drag
+        Optional<GuiEventListener> child = this.getChildAt(event.x(), event.y());
+        if (child.isEmpty()) {
+            return false;
+        }
 
-        if (isInCircuit) {
-            boolean isDestroy = !isPlace && matchesMouse(DefaultConfig.getConfig().getDestroyKeybind(), click.button());
-            boolean isPick = !isDestroy && matchesMouse(DefaultConfig.getConfig().getPickKeybind(), click.button());
-
-            if (isPlace) {
-                ComponentState state = circuit.getComponentState(clickedPos);
-                if (state.isAir()) {
-                    placeComponent(clickedPos);
-                    startedDraggingInside = true;
-                } else {
-                    circuit.useComponent(clickedPos, this.minecraft.player);
-                }
-                return true;
-            }
-
-            if (isDestroy) {
-                breakComponent(clickedPos);
-                startedDraggingInside = true;
-                return true;
-            }
-
-            if (isPick) {
-                ComponentState state = circuit.getComponentState(clickedPos);
-                net.replaceitem.integratedcircuit.circuit.Component component = state.getComponent();
-                selectPalette(component);
-
-                return true;
-            }
-        } else {
-            if (isPlace && Circuit.isPortPos(clickedPos)) {
-                circuit.useComponent(clickedPos, this.minecraft.player);
-                return true;
+        GuiEventListener widget = child.get();
+        if (widget.mouseClicked(event, doubled) && widget.shouldTakeFocusAfterInteraction()) {
+            this.setFocused(widget);
+            if (isValidDragButton(event)) {
+                this.setDragging(true);
             }
         }
 
-        return super.mouseClicked(click, doubled);
+        return true;
     }
 
-    private void breakComponent(ComponentPos pos) {
-        circuit.breakComponentState(pos);
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        // almost the same as super.mouseDragged, but allows RMB drag
+        var focused = this.getFocused();
+        if(focused == null || !this.isDragging()) return false;
+        if(!isValidDragButton(event)) return false;
+        return focused.mouseDragged(event, dx, dy);
     }
 
-    private void placeComponent(ComponentPos pos) {
-        ComponentState state = circuit.getComponentState(pos);
-
-        if (state.isAir() && this.cursorState != null) {
-            circuit.placeComponentState(
-                pos,
-                this.cursorState.getComponent(),
-                this.cursorRotation
-            );
-        }
+    private boolean isValidDragButton(MouseButtonEvent event) {
+        return event.button() == InputConstants.MOUSE_BUTTON_LEFT || (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && getFocused() == this.circuitWidget);
     }
 
     private void selectPalette(net.replaceitem.integratedcircuit.circuit.Component component) {
@@ -336,51 +297,9 @@ public class IntegratedCircuitScreen extends Screen {
         }
     }
 
-    private void updateCursorState(net.replaceitem.integratedcircuit.circuit.@Nullable Component component) {
-        if (component != null) {
-            this.cursorState = component.getDefaultState();
-
-            if (component instanceof FacingComponent) {
-                this.cursorState = this.cursorState.setValue(
-                    FacingComponent.FACING,
-                    this.cursorRotation
-                );
-            }
-        } else {
-            this.cursorState = null;
-        }
-    }
-
     public void updateCustomNameForExternalChange(Component customName) {
         if (this.customNameTextField != null && !this.customNameTextField.isFocused()) {
             this.customNameTextField.setValue(customName.getString());
-        }
-    }
-
-    @Override
-    public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
-        if(this.circuitRenderer == null) return false;
-        if (startedDraggingInside) {
-            ComponentPos mousePos = this.circuitRenderer.getComponentPosAt((int) click.x(), (int) click.y());
-            if (circuit.isInside(mousePos)) {
-                boolean isPlace = matchesMouse(DefaultConfig.getConfig().getPlaceKeybind(), click.button());
-                boolean isDestroy = !isPlace && matchesMouse(DefaultConfig.getConfig().getDestroyKeybind(), click.button());
-                if (isPlace) {
-                    placeComponent(mousePos);
-                } else if (isDestroy) {
-                    breakComponent(mousePos);
-                }
-                return true;
-            }
-        }
-
-        return super.mouseDragged(click, offsetX, offsetY);
-    }
-
-    private void rotateComponent(int amount) {
-        if (this.cursorState != null && this.cursorState.getComponent() instanceof FacingComponent) {
-            this.cursorRotation = this.cursorRotation.rotated(amount);
-            this.cursorState = this.cursorState.setValue(FacingComponent.FACING, this.cursorRotation);
         }
     }
 
@@ -390,7 +309,7 @@ public class IntegratedCircuitScreen extends Screen {
             verticalAmount = -verticalAmount;
         int intAmount = (int) verticalAmount;
         switch (DefaultConfig.getConfig().getScrollBehaviour()) {
-            case ROTATE -> rotateComponent(-intAmount);
+            case ROTATE -> placer.rotateComponent(-intAmount);
             case SELECT_COMPONENT -> {
                 if(toolbox != null) {
                     selectPalette(toolbox.getSelectedToolSlot() - intAmount);
@@ -415,7 +334,7 @@ public class IntegratedCircuitScreen extends Screen {
 
         if (key.getType() != InputConstants.Type.KEYBOARD || !this.customNameTextField.capturesInput()) {
             if (key.equals(DefaultConfig.getConfig().getRotateKeybind())) {
-                rotateComponent(1);
+                placer.rotateComponent(1);
                 return true;
             }
 

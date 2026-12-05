@@ -16,7 +16,7 @@ public class ClientPacketHandler {
         if(level == null) return;
 
         var serializer = new ClientCircuitSerializer(packet.circuitNbt());
-        var circuit = serializer.readClientCircuit(new ClientWorldClientCircuitContext(level, packet.pos()));
+        var circuit = serializer.readClientCircuit(new ClientWorldClientCircuitContext(level, packet.pos(), context.player()));
 
         context.client().setScreenAndShow(new IntegratedCircuitScreen(circuit, packet.customName()));
     }

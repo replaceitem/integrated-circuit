@@ -5,7 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.replaceitem.integratedcircuit.circuit.ComponentState;
-import net.replaceitem.integratedcircuit.client.circuit.renderer.CircuitRenderer;
+import net.replaceitem.integratedcircuit.client.circuit.renderer.CircuitWidget;
 import net.replaceitem.integratedcircuit.client.circuit.renderer.ComponentRenderer;
 import org.jspecify.annotations.Nullable;
 
@@ -27,6 +27,6 @@ public class ButtonComponentRenderer extends ComponentRenderer {
 
     @Override
     public @Nullable Component getHoverInfoText(ComponentState state) {
-        return CircuitRenderer.getSignalStrengthText(state.getValue(POWERED) ? 15 : 0);
+        return CircuitWidget.getSignalStrengthText(state.getValue(POWERED) ? 15 : 0);
     }
 }

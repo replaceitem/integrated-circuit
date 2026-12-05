@@ -6,7 +6,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.properties.ComparatorMode;
 import net.replaceitem.integratedcircuit.IntegratedCircuit;
 import net.replaceitem.integratedcircuit.circuit.ComponentState;
-import net.replaceitem.integratedcircuit.client.circuit.renderer.CircuitRenderer;
+import net.replaceitem.integratedcircuit.client.circuit.renderer.CircuitWidget;
 import net.replaceitem.integratedcircuit.client.circuit.renderer.ComponentRenderer;
 import org.jspecify.annotations.Nullable;
 
@@ -39,6 +39,6 @@ public class ComparatorComponentRenderer extends ComponentRenderer {
     @Override
     public @Nullable Component getHoverInfoText(ComponentState state) {
         int signalStrength = state.getValue(OUTPUT_POWER);
-        return CircuitRenderer.getSignalStrengthText(signalStrength);
+        return CircuitWidget.getSignalStrengthText(signalStrength);
     }
 }
